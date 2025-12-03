@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 
 export async function seedDemoAccounts() {
   try {
+    console.log('seedDemoAccounts: starting');
     // Seed crypto pairs first
     const pairs = [
       { symbol: 'BTC/USDT', displayName: 'Bitcoin', baseSymbol: 'BTC', quoteSymbol: 'USDT', coinGeckoId: 'bitcoin' },
@@ -45,6 +46,7 @@ export async function seedDemoAccounts() {
     }
 
     // Insert or skip existing pairs
+    let createdPairs = 0;
     for (const pair of pairs) {
       const existing = await storage.getCryptoPair(pair.symbol);
       if (!existing) {
@@ -55,14 +57,17 @@ export async function seedDemoAccounts() {
           maxPrice: '0',
           enabled: true,
         });
+        createdPairs++;
+        console.log(`seedDemoAccounts: created crypto pair ${pair.symbol}`);
       }
     }
+    console.log(`seedDemoAccounts: created ${createdPairs} crypto pairs`);
 
     // Check if admin account exists
     const adminUser = await storage.getUserByUsername("admin");
 
     if (!adminUser) {
-      console.log("Creating admin account...");
+      console.log("seedDemoAccounts: Creating admin account...");
       const hashedPassword = await bcrypt.hash("admin", 10);
       const admin = await storage.createUser({
         username: "admin",
@@ -77,28 +82,52 @@ export async function seedDemoAccounts() {
       // Wallets are represented via user balances in this schema; explicit
       // wallet creation is not required. If you later add a `wallets` table,
       // implement `storage.createWallet` accordingly.
-      console.log("✓ Admin account created");
+      console.log("seedDemoAccounts: Admin account created");
+    } else {
+      console.log('seedDemoAccounts: Admin account already exists');
     }
 
     // Initialize platform settings if not present
     const winRateSetting = await storage.getPlatformSetting("win_rate");
     if (!winRateSetting) {
       await storage.setPlatformSetting("win_rate", "42");
-      console.log("✓ Platform win_rate setting initialized");
+      console.log("seedDemoAccounts: initialized win_rate=42");
     }
 
     const payoutSetting = await storage.getPlatformSetting("payout_multiplier");
     if (!payoutSetting) {
       await storage.setPlatformSetting("payout_multiplier", "85");
-      console.log("✓ Platform payout_multiplier setting initialized");
+      console.log("seedDemoAccounts: initialized payout_multiplier=85");
     }
+    console.log('seedDemoAccounts: completed');
   } catch (error) {
     console.error("Error seeding demo accounts:", error);
   }
 }
 
+// If this file is executed directly (e.g. `tsx server/seed.ts`), run seeds.
+async function runAllSeeds() {
+  try {
+    console.log('seed: running all seeders...');
+    await seedDemoAccounts();
+    await seedPaymentMethods();
+    console.log('seed: all seeding completed');
+    process.exit(0);
+  } catch (err) {
+    console.error('seed: error running seeds', err);
+    process.exit(1);
+  }
+}
+
+// Heuristic: if invoked directly via node/tsx the argv[1] will reference the executed file.
+const invokedPath = process.argv && process.argv[1] ? process.argv[1] : '';
+if (invokedPath.endsWith('/server/seed.ts') || invokedPath.endsWith('\\server\\seed.ts') || invokedPath.endsWith('seed.ts')) {
+  void runAllSeeds();
+}
+
 export async function seedPaymentMethods() {
   try {
+    console.log('seedPaymentMethods: starting');
     // Seed deposit methods
     const depositMethods = [
       {
@@ -205,26 +234,33 @@ export async function seedPaymentMethods() {
     ];
 
     // Check and seed deposit methods
+    let createdDeposit = 0;
     for (const method of depositMethods) {
       const existing = await storage.getDepositMethods().then(methods => 
         methods.find(m => m.name === method.name)
       );
       if (!existing) {
         await storage.createDepositMethod(method);
-        console.log(`✓ Deposit method created: ${method.displayName}`);
+        createdDeposit++;
+        console.log(`seedPaymentMethods: created deposit method ${method.name}`);
       }
     }
+    console.log(`seedPaymentMethods: deposit methods created ${createdDeposit}`);
 
     // Check and seed withdrawal methods
+    let createdWithdrawals = 0;
     for (const method of withdrawalMethods) {
       const existing = await storage.getWithdrawalMethods().then(methods => 
         methods.find(m => m.name === method.name)
       );
       if (!existing) {
         await storage.createWithdrawalMethod(method);
-        console.log(`✓ Withdrawal method created: ${method.displayName}`);
+        createdWithdrawals++;
+        console.log(`seedPaymentMethods: created withdrawal method ${method.name}`);
       }
     }
+    console.log(`seedPaymentMethods: withdrawal methods created ${createdWithdrawals}`);
+    console.log('seedPaymentMethods: completed');
   } catch (error) {
     console.error("Error seeding payment methods:", error);
   }
