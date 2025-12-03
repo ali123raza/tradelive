@@ -74,7 +74,9 @@ export async function seedDemoAccounts() {
       await storage.updateUserBalance(admin.id, "50000");
       await storage.updateUserKycStatus(admin.id, "verified");
 
-      await storage.createWallet({ userId: admin.id, symbol: "USDT", balance: "50000" });
+      // Wallets are represented via user balances in this schema; explicit
+      // wallet creation is not required. If you later add a `wallets` table,
+      // implement `storage.createWallet` accordingly.
       console.log("✓ Admin account created");
     }
 

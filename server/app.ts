@@ -8,7 +8,7 @@ import express, {
 } from "express";
 import session from "express-session";
 import ConnectPgSimple from "connect-pg-simple";
-import pg from "pg";
+import { pool as pgPool } from "./db";
 import cors from "cors";
 
 import { registerRoutes } from "./routes";
@@ -16,23 +16,20 @@ import { logger } from "./logger";
 
 const PostgresqlStore = ConnectPgSimple(session);
 
-// Verify DATABASE_URL exists
-if (!process.env.DATABASE_URL) {
-  console.error('❌ CRITICAL: DATABASE_URL not set!');
-  throw new Error('DATABASE_URL environment variable is required');
+// Use canonical pool from `server/db.ts` (exported as `pool`).
+// Some pool implementations (e.g. serverless adapters) may not
+// expose the same event API; attach listeners safely.
+try {
+  (pgPool as any).on('error', (err: any) => {
+    console.error('❌ PostgreSQL Pool Error:', err);
+  });
+
+  (pgPool as any).on('connect', () => {
+    console.log('✅ PostgreSQL Pool Connected');
+  });
+} catch (_) {
+  // pool doesn't support event listeners in this environment
 }
-
-const pgPool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-
-pgPool.on('error', (err) => {
-  console.error('❌ PostgreSQL Pool Error:', err);
-});
-
-pgPool.on('connect', () => {
-  console.log('✅ PostgreSQL Pool Connected');
-});
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -63,7 +60,7 @@ app.set("trust proxy", 1);
 
 app.use(express.json({
   verify: (req, _res, buf) => {
-    req.rawBody = buf;
+    (req as any).rawBody = buf;
   }
 }));
 

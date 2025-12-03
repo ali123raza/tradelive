@@ -288,10 +288,15 @@ export default function AdminDepositMethods() {
                               name: method.name,
                               displayName: method.displayName,
                               description: method.description,
+                              currency: method.currency || "USDT",
+                              symbol: method.symbol || "$",
+                              exchangeRate: method.exchangeRate || "1",
                               minAmount: method.minAmount,
                               maxAmount: method.maxAmount,
                               processingTime: method.processingTime,
                               fee: method.fee,
+                              paymentAddressType: method.paymentAddressType || "",
+                              paymentAddress: method.paymentAddress || "",
                               qrCode: method.qrCode || "",
                             });
                           }}
